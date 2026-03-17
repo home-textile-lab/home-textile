@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>家居搭配预览</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="header">
+  <h1>🏠 家居搭配预览</h1>
+  <p>选款式，看看铺在你家的效果</p>
+</header>
+<main class="container">
+  <div class="steps">
+    <div class="step active" id="sd1"><div class="sc">1</div><span>品类</span></div>
+    <div class="step-line"></div>
+    <div class="step" id="sd2"><div class="sc">2</div><span>场景</span></div>
+    <div class="step-line"></div>
+    <div class="step" id="sd3"><div class="sc">3</div><span>款式</span></div>
+    <div class="step-line"></div>
+    <div class="step" id="sd4"><div class="sc">4</div><span>效果</span></div>
+  </div>
+
+  <!-- Step 1 -->
+  <section class="card" id="s1">
+    <h2>你想预览哪类商品？</h2>
+    <p class="hint">选择品类，查看搭配效果</p>
+    <div class="cat-grid">
+      <div class="cat-card" data-cat="bed"><div class="cat-ico">🛏️</div><div class="cat-name">床上四件套</div><div class="cat-sub">被套·床单·枕套</div></div>
+      <div class="cat-card" data-cat="sofa"><div class="cat-ico">🛋️</div><div class="cat-name">沙发垫套</div><div class="cat-sub">沙发垫·靠枕</div></div>
+      <div class="cat-card" data-cat="curtain"><div class="cat-ico">🪟</div><div class="cat-name">窗帘</div><div class="cat-sub">遮光·纱帘</div></div>
+    </div>
+  </section>
+
+  <!-- Step 2 -->
+  <section class="card hidden" id="s2">
+    <h2>选择家具场景</h2>
+    <div class="scene-tabs">
+      <button class="stab active" id="tab-tpl">📐 选家具模板</button>
+      <button class="stab" id="tab-up">📷 上传我家照片</button>
+    </div>
+    <div id="panel-tpl">
+      <p class="hint">没有照片？选一个相似的家具模板</p>
+      <div class="tpl-grid" id="tplGrid"></div>
+    </div>
+    <div id="panel-up" class="hidden">
+      <p class="hint">上传你家照片，效果更真实</p>
+      <div class="upload-box" id="upBox">
+        <input type="file" id="upFile" accept="image/*">
+        <div class="upload-ph" id="upPh"><div class="ico">📷</div><p>点击选择照片</p><small>JPG / PNG 均可</small></div>
+        <img id="upPreview" style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:8px" alt="">
+      </div>
+      <button class="btn btn-primary hidden" id="btnUsePhoto">使用这张照片 →</button>
+    </div>
+    <button class="btn btn-sec" id="btnBack1">← 重新选品类</button>
+  </section>
+
+  <!-- Step 3 -->
+  <section class="card hidden" id="s3">
+    <h2>选择款式</h2>
+    <p class="hint">点击款式，立即查看搭配效果</p>
+    <div class="prod-grid" id="prodGrid"></div>
+    <button class="btn btn-sec" id="btnBack2">← 重新选场景</button>
+  </section>
+
+  <!-- Step 4 -->
+  <section class="card hidden" id="s4">
+    <h2>搭配效果</h2>
+    <div style="position:relative;border-radius:12px;overflow:hidden;margin-bottom:12px;background:#f0f0f0">
+      <canvas id="cvs" style="width:100%;display:block"></canvas>
+    </div>
+    <div style="padding:12px;background:#f8f8f8;border-radius:10px;margin-bottom:14px">
+      <div id="rName" style="font-size:15px;font-weight:600;color:#333"></div>
+      <div id="rPrice" style="font-size:16px;color:#e64d3d;margin-top:4px;font-weight:600"></div>
+    </div>
+    <button class="btn btn-sec" id="btnBack3">← 换个款式</button>
+    <button class="btn btn-primary" id="btnSave" style="margin-top:8px">💾 保存效果图</button>
+  </section>
+</main>
+
+<script type="module">
+import { getProducts } from './db.js';
+
+// ===== 家具模板（纯Canvas绘制，无需图片文件）=====
+const TEMPLATES = {
+  bed: [
+    { id:'b1', name:'简约白色床', sub:'1.8m双人床', color:'#E8E0D8' },
+    { id:'b2', name:'实木原木床', sub:'1.5m单人床', color:'#8B6340' },
+    { id:'b3', name:'现代软包床', sub:'1.8m双人床', color:'#7B8B9A' },
+  ],
+  sofa: [
+    { id:'s1', name:'三人布艺沙发', sub:'现代简约', color:'#C8BFB5' },
+    { id:'s2', name:'L型转角沙发', sub:'大户型', color:'#B5A898' },
+    { id:'s3', name:'单人沙发椅', sub:'小户型', color:'#D4C5B5' },
+  ],
+  curtain: [
+    { id:'w1', name:'落地窗', sub:'2.8m高', color:'#B8D4E8' },
+    { id:'w2', name:'标准窗户', sub:'1.5m宽', color:'#C5D8E8' },
+  ]
+};
+
+const state = { cat: null, tpl: null, sceneType: null, uploadImg: null, product: null };
+
+// 步骤导航
+function goTo(n) {
+  [1,2,3,4].forEach(i => {
+    document.getElementById('s'+i).classList.toggle('hidden', i!==n);
+    const d = document.getElementById('sd'+i);
+    d.classList.remove('active','done');
+    if(i<n) d.classList.add('done');
+    if(i===n) d.classList.add('active');
+  });
+  window.scrollTo(0,0);
+}
+
+// Step1 品类
+document.querySelectorAll('.cat-card').forEach(c => {
+  c.addEventListener('click', () => {
+    state.cat = c.dataset.cat;
+    buildTemplates(state.cat);
+    goTo(2);
+  });
+});
+
+// Step2 模板
+function buildTemplates(cat) {
+  const grid = document.getElementById('tplGrid');
+  grid.innerHTML = '';
+  TEMPLATES[cat].forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'tpl-card';
+    const canvas = document.createElement('canvas');
+    canvas.width = 280; canvas.height = 180;
+    card.appendChild(canvas);
+    const info = document.createElement('div');
+    info.className = 'tpl-info';
+    info.innerHTML = `<b>${t.name}</b><span>${t.sub}</span>`;
+    card.appendChild(info);
+    grid.appendChild(card);
+    drawFurniture(canvas.getContext('2d'), t, canvas.width, canvas.height, null);
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.tpl-card').forEach(x=>x.classList.remove('selected'));
+      card.classList.add('selected');
+      state.tpl = t; state.sceneType = 'template'; state.uploadImg = null;
+      loadProducts(); goTo(3);
+    });
+  });
+}
+
+// 上传照片
+document.getElementById('tab-tpl').addEventListener('click', () => switchTab('tpl'));
+document.getElementById('tab-up').addEventListener('click', () => switchTab('up'));
+function switchTab(t) {
+  document.getElementById('tab-tpl').classList.toggle('active', t==='tpl');
+  document.getElementById('tab-up').classList.toggle('active', t==='up');
+  document.getElementById('panel-tpl').classList.toggle('hidden', t!=='tpl');
+  document.getElementById('panel-up').classList.toggle('hidden', t!=='up');
+}
+document.getElementById('upFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    state.uploadImg = ev.target.result;
+    document.getElementById('upPreview').src = ev.target.result;
+    document.getElementById('upPreview').style.display = 'block';
+    document.getElementById('upPh').style.display = 'none';
+    document.getElementById('btnUsePhoto').classList.remove('hidden');
+  };
+  r.readAsDataURL(f);
+});
+document.getElementById('btnUsePhoto').addEventListener('click', () => {
+  state.sceneType = 'upload'; state.tpl = null;
+  loadProducts(); goTo(3);
+});
+
+document.getElementById('btnBack1').addEventListener('click', () => goTo(1));
+document.getElementById('btnBack2').addEventListener('click', () => goTo(2));
+document.getElementById('btnBack3').addEventListener('click', () => goTo(3));
+
+// Step3 商品
+async function loadProducts() {
+  const grid = document.getElementById('prodGrid');
+  grid.innerHTML = '<div style="text-align:center;color:#aaa;padding:20px;grid-column:span 2">加载中...</div>';
+  const list = await getProducts(state.cat);
+  if(!list.length) {
+    grid.innerHTML = '<div style="text-align:center;color:#bbb;padding:24px;grid-column:span 2;font-size:14px">暂无商品，请商家在管理页添加</div>';
+    return;
+  }
+  grid.innerHTML = '';
+  list.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'prod-card';
+    card.innerHTML = `
+      <div style="height:90px;background:${p.color};border-radius:8px 8px 0 0;overflow:hidden">
+        <img src="${p.image}" style="width:100%;height:100%;object-fit:contain" alt="${p.name}">
+      </div>
+      <div style="padding:8px 10px">
+        <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:3px">${p.name}</div>
+        <div style="font-size:14px;font-weight:600;color:#e64d3d">¥${p.price}</div>
+      </div>`;
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.prod-card').forEach(x=>x.classList.remove('selected'));
+      card.classList.add('selected');
+      state.product = p;
+      renderResult(); goTo(4);
+    });
+    grid.appendChild(card);
+  });
+}
+
+// Step4 合成
+function renderResult() {
+  const p = state.product;
+  document.getElementById('rName').textContent = p.name;
+  document.getElementById('rPrice').textContent = '¥' + p.price;
+  const cvs = document.getElementById('cvs');
+  const ctx = cvs.getContext('2d');
+
+  if(state.sceneType === 'upload' && state.uploadImg) {
+    const bg = new Image();
+    bg.onload = () => {
+      cvs.width = bg.naturalWidth; cvs.height = bg.naturalHeight;
+      ctx.drawImage(bg, 0, 0);
+      // 叠加商品图（居中，覆盖下半部分）
+      const pi = new Image();
+      pi.onload = () => {
+        const tw = cvs.width * 0.75;
+        const th = tw * pi.naturalHeight / pi.naturalWidth;
+        const tx = (cvs.width - tw) / 2;
+        const ty = cvs.height * 0.25;
+        ctx.drawImage(pi, tx, ty, tw, th);
+        drawLabel(ctx, cvs, p);
+      };
+      pi.src = p.image;
+    };
+    bg.src = state.uploadImg;
+  } else if(state.tpl) {
+    cvs.width = 700; cvs.height = 460;
+    drawFurniture(ctx, state.tpl, cvs.width, cvs.height, p.color);
+    // 叠加商品PNG
+    const pi = new Image();
+    pi.onload = () => {
+      const areas = {
+        b1:{x:.06,y:.44,w:.88,h:.38}, b2:{x:.06,y:.42,w:.88,h:.4}, b3:{x:.06,y:.43,w:.88,h:.39},
+        s1:{x:.04,y:.48,w:.92,h:.3},  s2:{x:.02,y:.44,w:.68,h:.34}, s3:{x:.18,y:.48,w:.64,h:.3},
+        w1:{x:.0, y:.0, w:.45,h:.88}, w2:{x:.1, y:.05,w:.38,h:.83}
+      };
+      const a = areas[state.tpl.id] || {x:.1,y:.3,w:.8,h:.5};
+      ctx.drawImage(pi, a.x*cvs.width, a.y*cvs.height, a.w*cvs.width, a.h*cvs.height);
+      drawLabel(ctx, cvs, p);
+    };
+    pi.src = p.image;
+  }
+}
+
+function drawLabel(ctx, cvs, p) {
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.fillRect(0, cvs.height-44, cvs.width, 44);
+  ctx.fillStyle = '#fff';
+  ctx.font = Math.round(cvs.width*.028)+'px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(p.name + '  ¥' + p.price, cvs.width/2, cvs.height-16);
+}
+
+// ===== Canvas 家具绘制 =====
+function drawFurniture(ctx, tpl, w, h, prodColor) {
+  ctx.clearRect(0,0,w,h);
+  if(tpl.id.startsWith('b')) drawBed(ctx, tpl, w, h, prodColor);
+  else if(tpl.id.startsWith('s')) drawSofa(ctx, tpl, w, h, prodColor);
+  else drawWindow(ctx, tpl, w, h, prodColor);
+}
+
+function drawBed(ctx, tpl, w, h, c) {
+  ctx.fillStyle='#F2EDE8'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#C8A882'; ctx.fillRect(0,h*.72,w,h*.28);
+  ctx.fillStyle = tpl.id==='b2'?'#7A5530': tpl.id==='b3'?'#6A7A88':'#E0D8D0';
+  rr(ctx,w*.03,h*.24,w*.94,h*.19,8); ctx.fill();
+  ctx.fillStyle = tpl.id==='b2'?'#8B6340': tpl.id==='b3'?'#7B8B9A':'#EAE2DA';
+  rr(ctx,w*.03,h*.4,w*.94,h*.52,8); ctx.fill();
+  if(c) {
+    ctx.fillStyle=c; ctx.globalAlpha=.82;
+    rr(ctx,w*.05,h*.44,w*.9,h*.4,6); ctx.fill();
+    ctx.globalAlpha=1;
+    ctx.strokeStyle='rgba(255,255,255,.2)'; ctx.lineWidth=1;
+    for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(w*.05,h*(.44+i*.1));ctx.lineTo(w*.95,h*(.44+i*.1));ctx.stroke();}
+  } else {
+    ctx.fillStyle='#F5F0EC'; ctx.globalAlpha=.9;
+    rr(ctx,w*.05,h*.44,w*.9,h*.4,6); ctx.fill(); ctx.globalAlpha=1;
+  }
+  const pc = c ? lighten(c,30) : '#fff';
+  ctx.fillStyle=pc; rr(ctx,w*.1,h*.42,w*.28,h*.1,4); ctx.fill();
+  ctx.fillStyle=pc; rr(ctx,w*.62,h*.42,w*.28,h*.1,4); ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.05)'; rr(ctx,w*.03,h*.4,w*.94,h*.08,8); ctx.fill();
+}
+
+function drawSofa(ctx, tpl, w, h, c) {
+  ctx.fillStyle='#EDE8E2'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#B8A898'; ctx.fillRect(0,h*.76,w,h*.24);
+  const fc = tpl.color;
+  if(tpl.id==='s2') {
+    ctx.fillStyle=fc; rr(ctx,w*.02,h*.34,w*.69,h*.56,10); ctx.fill();
+    rr(ctx,w*.64,h*.52,w*.34,h*.38,10); ctx.fill();
+    if(c){ctx.fillStyle=c;ctx.globalAlpha=.72;rr(ctx,w*.04,h*.5,w*.62,h*.28,6);ctx.fill();ctx.globalAlpha=1;}
+  } else if(tpl.id==='s3') {
+    ctx.fillStyle=fc; rr(ctx,w*.18,h*.28,w*.64,h*.62,12); ctx.fill();
+    if(c){ctx.fillStyle=c;ctx.globalAlpha=.72;rr(ctx,w*.2,h*.5,w*.6,h*.28,6);ctx.fill();ctx.globalAlpha=1;}
+  } else {
+    ctx.fillStyle=fc; rr(ctx,w*.02,h*.32,w*.96,h*.58,10); ctx.fill();
+    if(c){ctx.fillStyle=c;ctx.globalAlpha=.72;rr(ctx,w*.04,h*.5,w*.92,h*.28,6);ctx.fill();ctx.globalAlpha=1;}
+  }
+  ctx.fillStyle='rgba(0,0,0,.07)'; 
+  if(tpl.id==='s2'){rr(ctx,w*.02,h*.34,w*.69,h*.18,10);}
+  else if(tpl.id==='s3'){rr(ctx,w*.18,h*.28,w*.64,h*.18,12);}
+  else{rr(ctx,w*.02,h*.32,w*.96,h*.18,10);}
+  ctx.fill();
+}
+
+function drawWindow(ctx, tpl, w, h, c) {
+  ctx.fillStyle='#E8E4DE'; ctx.fillRect(0,0,w,h);
+  const fl = tpl.id==='w1';
+  const wx=fl?0:w*.12, ww=fl?w:w*.76, wh=fl?h*.9:h*.78;
+  ctx.fillStyle='#CFE4F0'; ctx.fillRect(wx,0,ww,wh);
+  if(c) {
+    ctx.fillStyle=c; ctx.globalAlpha=.82;
+    ctx.fillRect(wx,0,ww*.24,wh);
+    ctx.fillRect(wx+ww*.76,0,ww*.24,wh);
+    ctx.globalAlpha=1;
+    ctx.strokeStyle='rgba(0,0,0,.07)'; ctx.lineWidth=1;
+    for(let i=1;i<5;i++){
+      ctx.beginPath();ctx.moveTo(wx+ww*.24*i/5,0);ctx.lineTo(wx+ww*.24*i/5,wh);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(wx+ww*.76+ww*.24*i/5,0);ctx.lineTo(wx+ww*.76+ww*.24*i/5,wh);ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle='rgba(180,180,180,.25)';
+    ctx.fillRect(wx,0,ww*.22,wh); ctx.fillRect(wx+ww*.78,0,ww*.22,wh);
+  }
+  ctx.strokeStyle='#a0a8b0'; ctx.lineWidth=2;
+  ctx.strokeRect(wx+1,1,ww-2,wh-2);
+  if(!fl){ctx.fillStyle='#E8E4DE';ctx.fillRect(0,0,wx,h);ctx.fillRect(wx+ww,0,w-wx-ww,h);}
+}
+
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);};
+function lighten(hex,n){const v=parseInt(hex.slice(1),16);return`rgb(${Math.min(255,(v>>16)+n)},${Math.min(255,((v>>8)&255)+n)},${Math.min(255,(v&255)+n)})`;}
+
+document.getElementById('btnSave').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.download = '搭配效果_' + (state.product?.name||'preview') + '.png';
+  a.href = document.getElementById('cvs').toDataURL();
+  a.click();
+});
+
+goTo(1);
+</script>
+</body>
+</html>

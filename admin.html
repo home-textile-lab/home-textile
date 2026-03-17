@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商家管理</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .admin-wrap { max-width: 500px; margin: 0 auto; padding: 20px 16px 60px; }
+    .admin-card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .admin-card h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #222; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: #666; margin-bottom: 5px; font-weight: 500; }
+    .field input[type=text], .field input[type=number] {
+      width: 100%; padding: 10px 12px; border: 1px solid #e0e0e0;
+      border-radius: 8px; font-size: 15px; outline: none; box-sizing: border-box;
+    }
+    .field input:focus { border-color: #667eea; }
+    .color-row { display: flex; align-items: center; gap: 10px; }
+    .color-row input[type=color] { width: 48px; height: 38px; border: 1px solid #e0e0e0; border-radius: 8px; cursor: pointer; padding: 2px; }
+    .color-tip { font-size: 12px; color: #aaa; }
+    .upload-box { border: 2px dashed #d9d9d9; border-radius: 12px; min-height: 150px; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; transition: border-color .2s; overflow: hidden; }
+    .upload-box:hover { border-color: #667eea; }
+    .upload-box input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .upload-box img { width: 100%; max-height: 200px; object-fit: contain; }
+    .upload-ph { text-align: center; padding: 20px; pointer-events: none; }
+    .upload-ph .ico { font-size: 36px; margin-bottom: 8px; }
+    .upload-ph p { font-size: 14px; color: #888; margin-bottom: 4px; }
+    .upload-ph small { font-size: 12px; color: #bbb; }
+    .tab-bar { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab-btn { flex: 1; padding: 9px; border: 2px solid #f0f0f0; border-radius: 8px; background: white; font-size: 13px; cursor: pointer; color: #666; transition: all .2s; }
+    .tab-btn.active { border-color: #667eea; background: #f5f3ff; color: #667eea; font-weight: 600; }
+    .prod-list { display: flex; flex-direction: column; gap: 8px; }
+    .prod-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #f0f0f0; border-radius: 10px; }
+    .prod-thumb { width: 52px; height: 52px; border-radius: 8px; overflow: hidden; flex-shrink: 0; background: #f5f5f5; display: flex; align-items: center; justify-content: center; }
+    .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .prod-info { flex: 1; }
+    .prod-name { font-size: 14px; font-weight: 500; color: #333; }
+    .prod-meta { font-size: 12px; color: #aaa; margin-top: 2px; }
+    .btn-del { padding: 5px 12px; border: 1px solid #ffccc7; border-radius: 6px; background: white; color: #e64d3d; font-size: 12px; cursor: pointer; white-space: nowrap; }
+    .btn-del:hover { background: #fff1f0; }
+    .empty { text-align: center; color: #bbb; padding: 24px; font-size: 13px; }
+    .progress { font-size: 13px; padding: 8px 12px; background: #f8f8f8; border-radius: 8px; margin-top: 8px; }
+    .tip-box { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #876800; line-height: 1.7; margin-bottom: 16px; }
+    .tip-box strong { display: block; margin-bottom: 4px; font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="header" style="background: linear-gradient(135deg,#f093fb,#f5576c)">
+  <h1>🏪 商家管理后台</h1>
+  <p>添加和管理你的家纺商品</p>
+</header>
+<div class="admin-wrap">
+
+  <!-- 使用提示 -->
+  <div class="tip-box">
+    <strong>📌 使用前请阅读</strong>
+    上传商品图前，请先用<strong>豆包APP</strong>的「图片去背景」功能，将商品图处理成<strong>透明PNG</strong>，叠加效果才自然。
+    <br>去背景步骤：豆包APP → 图像处理 → 消除背景 → 保存PNG
+  </div>
+
+  <!-- 添加商品 -->
+  <div class="admin-card">
+    <h2>➕ 添加新商品</h2>
+
+    <div class="tab-bar" id="addTabBar">
+      <button class="tab-btn active" data-cat="bed">🛏️ 床品</button>
+      <button class="tab-btn" data-cat="sofa">🛋️ 沙发垫</button>
+      <button class="tab-btn" data-cat="curtain">🪟 窗帘</button>
+    </div>
+
+    <div class="field">
+      <label>商品名称</label>
+      <input type="text" id="fName" placeholder="例：纯棉四件套 · 浅蓝">
+    </div>
+    <div class="field">
+      <label>售价（元）</label>
+      <input type="number" id="fPrice" placeholder="例：299">
+    </div>
+    <div class="field">
+      <label>主色调 <span class="color-tip">— 选一个最接近商品的颜色，用于家具模板展示</span></label>
+      <div class="color-row">
+        <input type="color" id="fColor" value="#AED6F1">
+        <span class="color-tip" id="colorHex">#AED6F1</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>商品图片（透明PNG，已去背景）</label>
+      <div class="upload-box" id="uploadBox">
+        <input type="file" id="fImg" accept="image/png,image/webp">
+        <div class="upload-ph" id="uploadPh">
+          <div class="ico">🖼️</div>
+          <p>点击上传透明PNG</p>
+          <small>建议用豆包去背景后再上传</small>
+        </div>
+        <img id="imgPreview" style="display:none" alt="">
+      </div>
+    </div>
+
+    <button class="btn" id="btnAdd" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;width:100%;padding:13px;border:none;border-radius:10px;font-size:15px;font-weight:500;cursor:pointer;" disabled>
+      ✅ 添加商品
+    </button>
+    <div class="progress" id="progress" style="display:none"></div>
+  </div>
+
+  <!-- 商品列表 -->
+  <div class="admin-card">
+    <h2>📦 已添加的商品</h2>
+    <div class="tab-bar" id="listTabBar">
+      <button class="tab-btn active" data-cat="bed">🛏️ 床品</button>
+      <button class="tab-btn" data-cat="sofa">🛋️ 沙发垫</button>
+      <button class="tab-btn" data-cat="curtain">🪟 窗帘</button>
+    </div>
+    <div class="prod-list" id="prodList"></div>
+  </div>
+
+</div>
+<script type="module">
+import { getProducts, saveProduct, removeProduct } from './db.js';
+
+const CAT_LABEL = { bed:'床品', sofa:'沙发垫', curtain:'窗帘' };
+let addCat = 'bed', listCat = 'bed';
+let imgData = null;
+
+// 颜色预览
+document.getElementById('fColor').addEventListener('input', e => {
+  document.getElementById('colorHex').textContent = e.target.value;
+});
+
+// 添加区 tab
+document.getElementById('addTabBar').querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('addTabBar').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    addCat = btn.dataset.cat;
+  });
+});
+
+// 列表区 tab
+document.getElementById('listTabBar').querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('listTabBar').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    listCat = btn.dataset.cat;
+    renderList();
+  });
+});
+
+// 图片选择
+document.getElementById('fImg').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    imgData = ev.target.result;
+    document.getElementById('imgPreview').src = imgData;
+    document.getElementById('imgPreview').style.display = 'block';
+    document.getElementById('uploadPh').style.display = 'none';
+    document.getElementById('btnAdd').disabled = false;
+  };
+  reader.readAsDataURL(file);
+});
+
+// 添加商品
+document.getElementById('btnAdd').addEventListener('click', async () => {
+  const name = document.getElementById('fName').value.trim();
+  const price = document.getElementById('fPrice').value.trim();
+  const color = document.getElementById('fColor').value;
+
+  if (!name || !price || !imgData) { alert('请填写名称、价格并上传图片'); return; }
+
+  const prog = document.getElementById('progress');
+  prog.style.display = 'block';
+  prog.textContent = '⏳ 保存中...';
+
+  try {
+    await saveProduct({
+      id: Date.now().toString(),
+      category: addCat,
+      name, price: Number(price), color,
+      image: imgData,
+      createdAt: Date.now()
+    });
+    prog.textContent = '✅ 添加成功！';
+    prog.style.color = '#52c41a';
+    setTimeout(() => {
+      // 重置表单
+      document.getElementById('fName').value = '';
+      document.getElementById('fPrice').value = '';
+      document.getElementById('fColor').value = '#AED6F1';
+      document.getElementById('colorHex').textContent = '#AED6F1';
+      document.getElementById('imgPreview').style.display = 'none';
+      document.getElementById('uploadPh').style.display = 'block';
+      document.getElementById('fImg').value = '';
+      document.getElementById('btnAdd').disabled = true;
+      prog.style.display = 'none';
+      prog.style.color = '';
+      imgData = null;
+      if (listCat === addCat) renderList();
+    }, 1200);
+  } catch(e) {
+    prog.textContent = '❌ 保存失败：' + e.message;
+    prog.style.color = '#e64d3d';
+  }
+});
+
+// 渲染商品列表
+async function renderList() {
+  const list = document.getElementById('prodList');
+  list.innerHTML = '<div class="empty">加载中...</div>';
+  const products = await getProducts(listCat);
+  if (!products.length) {
+    list.innerHTML = `<div class="empty">暂无${CAT_LABEL[listCat]}商品</div>`; return;
+  }
+  list.innerHTML = '';
+  products.forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'prod-item';
+    item.innerHTML = `
+      <div class="prod-thumb" style="background:${p.color}">
+        <img src="${p.image}" alt="${p.name}">
+      </div>
+      <div class="prod-info">
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-meta">${CAT_LABEL[p.category]} · ¥${p.price}</div>
+      </div>
+      <button class="btn-del">删除</button>
+    `;
+    item.querySelector('.btn-del').addEventListener('click', async () => {
+      if (confirm(`确定删除「${p.name}」？`)) {
+        await removeProduct(p.id);
+        renderList();
+      }
+    });
+    list.appendChild(item);
+  });
+}
+
+renderList();
+</script>
+</body>
+</html>
